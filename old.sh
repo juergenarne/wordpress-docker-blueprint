@@ -125,7 +125,9 @@ wpcli db export - --single-transaction | gzip > "$WORK_DIR/db.sql.gz"
 gzip -t "$WORK_DIR/db.sql.gz"
 
 info "Packe wp-content"
-tar -C "$WP_DIR" -czf "$WORK_DIR/wp-content.tgz" \
+# exit code 1 = a file changed while reading (normal on a live site), not an error
+TAR_RC=0
+tar -C "$WP_DIR" --warning=no-file-changed -czf "$WORK_DIR/wp-content.tgz" \
   --exclude=wp-content/cache \
   --exclude=wp-content/upgrade \
   --exclude=wp-content/upgrade-temp-backup \
@@ -136,7 +138,9 @@ tar -C "$WP_DIR" -czf "$WORK_DIR/wp-content.tgz" \
   --exclude=wp-content/backups-dup-lite \
   --exclude=wp-content/backups-dup-pro \
   --exclude=wp-content/debug.log \
-  wp-content
+  wp-content || TAR_RC=$?
+(( TAR_RC <= 1 )) || die "tar ist mit Fehler $TAR_RC abgebrochen."
+gzip -t "$WORK_DIR/wp-content.tgz"
 
 cp "$WP_DIR/wp-config.php" "$WORK_DIR/wp-config.php"
 [[ -f $WP_DIR/.htaccess ]] && cp "$WP_DIR/.htaccess" "$WORK_DIR/.htaccess"
